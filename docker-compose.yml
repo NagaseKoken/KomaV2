@@ -1,0 +1,16 @@
+services:
+  taberu:
+    build: https://github.com/NagaseKoken/Taberu.git
+    environment:
+      CORS_ORIGINS: "*"
+    ports:
+      - "3000:3000"
+
+  koma:
+    build: .
+    environment:
+      TABERU_URL: http://taberu:3000
+    ports:
+      - "3001:3001"
+    depends_on:
+      - taberu

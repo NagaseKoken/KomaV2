@@ -1,0 +1,13 @@
+.git
+.next
+node_modules
+.env*
+!.env.example
+Dockerfile
+.dockerignore
+docker-compose.yml
+.claude
+.agents
+*.md
+npm-debug.log*
+.pnpm-debug.log*
