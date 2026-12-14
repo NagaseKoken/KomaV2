@@ -1,0 +1,312 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import { notFound } from "next/navigation";
+import { Fragment, Suspense, type ReactNode } from "react";
+import { getAnime, getEpisodes, type AnimeInfo, type Episode } from "@/lib/taberu";
+import { LocalTime } from "./local-time";
+
+function parseId(raw: string): number | null {
+  if (!/^[1-9]\d*$/.test(raw)) return null;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) ? id : null;
+}
+
+function displayTitle(anime: AnimeInfo) {
+  return anime.title.english ?? anime.title.romaji ?? anime.title.native ?? `Anime ${anime.id}`;
+}
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/anime/[id]">): Promise<Metadata> {
+  const id = parseId((await params).id);
+  const anime = id === null ? null : await getAnime(id);
+  return { title: anime ? displayTitle(anime) : "Anime not found" };
+}
+
+export default function AnimePage({ params }: PageProps<"/anime/[id]">) {
+  return (
+    <main className="mx-auto max-w-340 px-4 pt-8 pb-24 sm:px-6">
+      <Suspense fallback={<DetailFallback />}>
+        <AnimeDetail params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+const grid =
+  "grid items-start gap-7 md:grid-cols-[minmax(220px,300px)_minmax(0,1fr)] md:gap-8 lg:grid-cols-[minmax(260px,380px)_minmax(0,1fr)] lg:gap-10";
+const coverBox =
+  "relative aspect-3/4 overflow-hidden border-3 border-ink bg-panel shadow-[10px_10px_0_var(--ink)]";
+
+function DetailFallback() {
+  return (
+    <div className={grid} aria-busy="true">
+      <div className={`${coverBox} max-w-70 bg-sunk md:max-w-none`} />
+      <div className="space-y-4 pt-1">
+        <div className="h-4 w-16 bg-sunk" />
+        <div className="h-16 w-3/4 bg-sunk" />
+        <div className="h-4 w-1/2 bg-sunk" />
+        <p className="sr-only">Loading anime…</p>
+      </div>
+    </div>
+  );
+}
+
+async function AnimeDetail({ params }: Pick<PageProps<"/anime/[id]">, "params">) {
+  const id = parseId((await params).id);
+  if (id === null) notFound();
+
+  const [anime, episodes] = await Promise.all([getAnime(id), getEpisodes(id)]);
+  if (!anime) notFound();
+
+  const title = displayTitle(anime);
+  const stamp =
+    anime.status === "RELEASING" ? "AIRING" : anime.status === "NOT_YET_RELEASED" ? "UPCOMING" : null;
+
+  return (
+    <>
+      {anime.banner && (
+        <div className="relative mb-8 h-28 overflow-hidden border-3 border-ink bg-sunk sm:h-40 lg:h-52">
+          <Image
+            src={anime.banner}
+            alt=""
+            fill
+            loading="eager"
+            sizes="(min-width: 1360px) 1312px, 100vw"
+            className="object-cover"
+          />
+        </div>
+      )}
+
+      <div className={grid}>
+        <div className="max-w-70 animate-pop md:sticky md:top-24 md:max-w-none">
+          <div className={coverBox}>
+            {anime.cover ? (
+              <Image
+                src={anime.cover}
+                alt={`${title} cover art`}
+                fill
+                preload
+                fetchPriority="high"
+                sizes="(min-width: 1024px) 380px, (min-width: 768px) 300px, 280px"
+                className="object-cover"
+              />
+            ) : (
+              <div className="absolute inset-0 bg-sunk p-[7%] font-display text-3xl/[1.02] text-ink2 uppercase">
+                {title}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="font-label text-[13px]/[1.2] font-semibold tracking-[0.12em] uppercase">
+              {anime.format ? anime.format.replace("_", " ") : "Anime"}
+            </span>
+            {stamp && (
+              <span className="inline-grid -rotate-8 animate-thunk place-items-center border-[2.5px] border-red bg-panel/70 px-2 pt-1.25 pb-1 font-display text-xs/none tracking-[0.04em] text-red">
+                {stamp}
+              </span>
+            )}
+          </div>
+
+          <h1 className="mt-2.5 text-[clamp(44px,6vw,88px)]/[0.95] wrap-break-word hyphens-auto uppercase">{title}</h1>
+          {anime.title.native && (
+            <p lang="ja" className="mt-3 text-lg text-ink2">
+              {anime.title.native}
+            </p>
+          )}
+
+          <Facts anime={anime} />
+
+          {anime.genres.length > 0 && (
+            <ul className="flex flex-wrap gap-2" aria-label="Genres">
+              {anime.genres.map((genre) => (
+                <li
+                  key={genre}
+                  className="inline-flex h-8.5 items-center border-2 border-ink bg-panel px-3.5 text-sm/none font-semibold"
+                >
+                  {genre}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {anime.description && (
+            <div className="mt-5.5 flex max-w-[62ch] flex-col gap-3 text-lg">{renderSynopsis(anime.description)}</div>
+          )}
+
+          {anime.nextEpisode && (
+            <p className="mt-6 inline-block border-l-6 border-red pl-3 font-label text-[15px]/[1.3] font-semibold tracking-[0.06em] uppercase">
+              EP {anime.nextEpisode.number} airs{" "}
+              <LocalTime iso={new Date(anime.nextEpisode.airingAt * 1000).toISOString()} withTime />
+            </p>
+          )}
+
+          <section aria-labelledby="episodes-heading" className="mt-11">
+            <div className="flex border-b-3 border-ink">
+              <h2
+                id="episodes-heading"
+                className="-mb-0.75 border-3 border-b-0 border-ink bg-panel px-4.5 py-3.5 font-body text-sm/none font-bold tracking-[0.08em] uppercase"
+              >
+                Episodes
+              </h2>
+            </div>
+            {episodes && episodes.length > 0 ? (
+              <ol>
+                {episodes.map((episode) => (
+                  <EpisodeRow key={episode.number} episode={episode} />
+                ))}
+              </ol>
+            ) : (
+              <p className="py-6 text-ink2">No episode info yet.</p>
+            )}
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}
+
+const SEASONS = { WINTER: "Winter", SPRING: "Spring", SUMMER: "Summer", FALL: "Fall" } as const;
+const STATUSES = {
+  FINISHED: "Finished",
+  RELEASING: "Airing",
+  NOT_YET_RELEASED: "Not yet aired",
+  CANCELLED: "Cancelled",
+  HIATUS: "On hiatus",
+} as const;
+
+function Facts({ anime }: { anime: AnimeInfo }) {
+  const facts: ReactNode[] = [];
+  if (anime.score !== null)
+    facts.push(
+      <>
+        <span aria-hidden="true">★</span>
+        <span className="sr-only">Score</span> {(anime.score / 10).toFixed(1)}
+      </>,
+    );
+  const when = [anime.season && SEASONS[anime.season], anime.year].filter(Boolean).join(" ");
+  if (when) facts.push(when);
+  if (anime.episodes !== null) facts.push(`${anime.episodes} ${anime.episodes === 1 ? "episode" : "episodes"}`);
+  if (anime.duration !== null) facts.push(`${anime.duration} min`);
+  if (anime.status) facts.push(STATUSES[anime.status]);
+  if (facts.length === 0) return null;
+
+  return (
+    <ul className="my-4.5 flex flex-wrap gap-x-5 gap-y-2 font-label text-sm/[1.35] font-medium tracking-[0.01em] text-ink2 tabular-nums">
+      {facts.map((fact, i) => (
+        <li key={i}>{fact}</li>
+      ))}
+    </ul>
+  );
+}
+
+function EpisodeRow({ episode }: { episode: Episode }) {
+  const name = episode.title ?? episode.titleRomaji ?? `Episode ${episode.number}`;
+  const locked = !episode.aired;
+
+  return (
+    <li className="grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-4.5 gap-y-1 border-b-[1.5px] border-sunk py-3.5 sm:grid-cols-[148px_minmax(0,1fr)_auto]">
+      <div
+        className={`relative row-span-2 aspect-video overflow-hidden border-2 border-ink bg-sunk sm:row-span-1 ${locked ? "opacity-50" : ""}`}
+      >
+        {episode.image ? (
+          <Image src={episode.image} alt="" fill sizes="(min-width: 640px) 148px, 112px" className="object-cover" />
+        ) : (
+          <span aria-hidden="true" className="absolute inset-0 grid place-items-center font-display text-2xl text-ink2">
+            {episode.number}
+          </span>
+        )}
+      </div>
+
+      <div className="min-w-0">
+        <span className="font-label text-[13px]/[1.2] font-semibold tracking-[0.12em] text-ink2 uppercase">
+          EP {episode.number}
+        </span>
+        <strong className={`block text-[17px]/[1.25] font-semibold ${locked ? "text-ink2" : ""}`}>{name}</strong>
+        {episode.summary && <p className="mt-1 line-clamp-2 text-sm text-ink2">{episode.summary}</p>}
+      </div>
+
+      <div className="col-start-2 flex items-center gap-3 font-label text-sm/[1.35] font-medium text-ink2 tabular-nums sm:col-start-3 sm:flex-col sm:items-end sm:gap-0.5">
+        {locked && (
+          <span className="flex items-center gap-1.5">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-4 fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]"
+            >
+              <rect x="5" y="11" width="14" height="10" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+            <span className="sr-only">Not aired yet</span>
+          </span>
+        )}
+        {episode.airDate && <LocalTime iso={episode.airDate} />}
+        {episode.runtime !== null && <span>{episode.runtime}m</span>}
+      </div>
+    </li>
+  );
+}
+
+/* ---------- Synopsis: AniList HTML -> React nodes, no innerHTML ---------- */
+
+type SynopsisNode = string | { tag: "em" | "strong"; children: SynopsisNode[] };
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+function decodeEntities(text: string) {
+  return text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (match, body: string) => {
+    if (body[0] === "#") {
+      const code = body[1] === "x" || body[1] === "X" ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+      return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    }
+    return ENTITIES[body.toLowerCase()] ?? match;
+  });
+}
+
+function parseInline(html: string): SynopsisNode[] {
+  const root: SynopsisNode[] = [];
+  const stack: { tag: "em" | "strong"; children: SynopsisNode[] }[] = [];
+  const current = () => (stack.length ? stack[stack.length - 1].children : root);
+
+  const tagPattern = /<(\/?)([a-z][a-z0-9]*)\b[^>]*>/gi;
+  let last = 0;
+  for (const match of html.matchAll(tagPattern)) {
+    const text = html.slice(last, match.index);
+    if (text) current().push(decodeEntities(text));
+    last = match.index + match[0].length;
+
+    const name = match[2].toLowerCase();
+    const tag = name === "i" || name === "em" ? "em" : name === "b" || name === "strong" ? "strong" : null;
+    if (!tag) continue; // strip anything else, keep its text
+
+    if (match[1]) {
+      const open = stack.findLastIndex((node) => node.tag === tag);
+      if (open !== -1) stack.length = open; // close it (and anything left open inside it)
+    } else {
+      const node: { tag: "em" | "strong"; children: SynopsisNode[] } = { tag, children: [] };
+      current().push(node);
+      stack.push(node);
+    }
+  }
+  const rest = html.slice(last);
+  if (rest) current().push(decodeEntities(rest));
+  return root;
+}
+
+function renderNodes(nodes: SynopsisNode[]): ReactNode {
+  return nodes.map((node, i) => {
+    if (typeof node === "string") return <Fragment key={i}>{node}</Fragment>;
+    const Tag = node.tag;
+    return <Tag key={i}>{renderNodes(node.children)}</Tag>;
+  });
+}
+
+function renderSynopsis(html: string) {
+  return html
+    .split(/(?:\s*(?:<br\s*\/?>|\n)\s*)+/i)
+    .filter((paragraph) => paragraph.trim())
+    .map((paragraph, i) => <p key={i}>{renderNodes(parseInline(paragraph))}</p>);
+}

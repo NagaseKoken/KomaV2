@@ -1,1 +1,100 @@
 @import "tailwindcss";
+
+/* Manga paper: ink-bordered panels on paper, one red for emphasis. */
+:root {
+  color-scheme: light;
+  --paper: #f3eee3;
+  --panel: #fffcf5;
+  --sunk: #e7e0d0;
+  --ink: #141210;
+  --ink2: #5c574e;
+  --tone: #b9b2a3;
+  --red: #c0301f;
+  --on-red: #fffcf5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #121110;
+    --panel: #1b1a18;
+    --sunk: #262421;
+    --ink: #ede7da;
+    --ink2: #b4ac9e;
+    --tone: #4a4640;
+    --red: #f0533e;
+    --on-red: #121110;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-panel: var(--panel);
+  --color-sunk: var(--sunk);
+  --color-ink: var(--ink);
+  --color-ink2: var(--ink2);
+  --color-tone: var(--tone);
+  --color-red: var(--red);
+  --color-on-red: var(--on-red);
+
+  --font-display: var(--font-dela), "Arial Black", Impact, sans-serif;
+  --font-body: var(--font-archivo), system-ui, sans-serif;
+  --font-label: var(--font-archivo-narrow), "Arial Narrow", system-ui, sans-serif;
+}
+
+@theme {
+  --animate-pop: pop 0.42s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  --animate-thunk: thunk 0.3s cubic-bezier(0.16, 1, 0.3, 1) 0.35s both;
+
+  @keyframes pop {
+    from {
+      transform: scale(0.94);
+      clip-path: inset(8% 8% 8% 8%);
+    }
+    to {
+      transform: none;
+      clip-path: inset(0);
+    }
+  }
+
+  @keyframes thunk {
+    0% {
+      transform: scale(1.6) rotate(-16deg);
+      opacity: 0;
+    }
+    60% {
+      transform: scale(0.92) rotate(-7deg);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1) rotate(-8deg);
+    }
+  }
+}
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-dela), "Arial Black", Impact, sans-serif;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--red);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
