@@ -55,7 +55,7 @@ export async function taberu<T>(path: string): Promise<T> {
   const base = process.env.TABERU_URL;
   if (!base) throw new Error("TABERU_URL is not set");
 
-  const res = await fetch(new URL(path, base));
+  const res = await fetch(new URL(path, base), { signal: AbortSignal.timeout(8000) });
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     throw new TaberuError(

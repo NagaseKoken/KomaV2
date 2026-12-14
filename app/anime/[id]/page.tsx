@@ -56,7 +56,8 @@ async function AnimeDetail({ params }: Pick<PageProps<"/anime/[id]">, "params">)
   const id = parseId((await params).id);
   if (id === null) notFound();
 
-  const [anime, episodes] = await Promise.all([getAnime(id), getEpisodes(id)]);
+  // A failed episode request shouldn't take the whole page down with it.
+  const [anime, episodes] = await Promise.all([getAnime(id), getEpisodes(id).catch(() => undefined)]);
   if (!anime) notFound();
 
   const title = displayTitle(anime);
@@ -105,14 +106,14 @@ async function AnimeDetail({ params }: Pick<PageProps<"/anime/[id]">, "params">)
               {anime.format ? anime.format.replace("_", " ") : "Anime"}
             </span>
             {stamp && (
-              <span className="inline-grid -rotate-8 animate-thunk place-items-center border-[2.5px] border-red bg-panel/70 px-2 pt-1.25 pb-1 font-display text-xs/none tracking-[0.04em] text-red">
+              <span className="inline-grid animate-thunk place-items-center border-[2.5px] border-red bg-panel/70 px-2 dark:bg-panel/85 pt-1.25 pb-1 font-display text-xs/none tracking-[0.04em] text-red">
                 {stamp}
               </span>
             )}
           </div>
 
-          <h1 className="mt-2.5 text-[clamp(44px,6vw,88px)]/[0.95] wrap-break-word hyphens-auto uppercase">{title}</h1>
-          {anime.title.native && (
+          <h1 className="mt-2.5 text-[clamp(32px,9.5vw,88px)]/[0.95] wrap-break-word hyphens-auto uppercase">{title}</h1>
+          {anime.title.native && anime.title.native.toLowerCase() !== title.toLowerCase() && (
             <p lang="ja" className="mt-3 text-lg text-ink2">
               {anime.title.native}
             </p>
@@ -160,7 +161,9 @@ async function AnimeDetail({ params }: Pick<PageProps<"/anime/[id]">, "params">)
                 ))}
               </ol>
             ) : (
-              <p className="py-6 text-ink2">No episode info yet.</p>
+              <p className="py-6 text-ink2">
+                {episodes === undefined ? "Episodes couldn’t be loaded right now." : "No episode info yet."}
+              </p>
             )}
           </section>
         </div>
