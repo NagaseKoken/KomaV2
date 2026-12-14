@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Archivo, Archivo_Narrow, Dela_Gothic_One } from "next/font/google";
 import "./globals.css";
 
@@ -32,7 +33,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-dvh bg-paper font-body text-base/normal text-ink antialiased">
         <header className="sticky top-0 z-50 border-b-3 border-ink bg-paper">
           <div className="mx-auto flex h-15 max-w-340 items-center px-4 sm:h-17 sm:px-6">
-            <span className="font-display text-2xl/none tracking-[0.02em]">KOMA</span>
+            <Link
+              href="/"
+              aria-label="KOMA home"
+              className="flex items-center gap-2.5 font-display text-2xl/none tracking-[0.02em]"
+            >
+              <span aria-hidden="true" className="grid size-8.5 -rotate-6 place-items-center bg-red text-[15px]/none text-on-red">
+                コマ
+              </span>
+              KOMA
+            </Link>
           </div>
         </header>
         {children}

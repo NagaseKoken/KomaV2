@@ -40,6 +40,47 @@ export interface Episode {
   aired: boolean;
 }
 
+/** The list shape Taberu returns for trending, recent and search results. */
+export interface AnimeCard {
+  id: number;
+  title: Titles;
+  cover: string | null;
+  format: AnimeInfo["format"];
+  status: AnimeInfo["status"];
+  episodes: number | null;
+  year: number | null;
+}
+
+export interface Paged<T> {
+  page: number;
+  hasNextPage: boolean;
+  results: T[];
+}
+
+export interface AiringEpisode {
+  episode: number;
+  /** Unix timestamp in seconds. */
+  airingAt: number;
+  anime: AnimeCard;
+}
+
+export function displayTitle(anime: { id: number; title: Titles }) {
+  return anime.title.english ?? anime.title.romaji ?? anime.title.native ?? `Anime ${anime.id}`;
+}
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+/** Decodes the HTML entities found in AniList descriptions. */
+export function decodeEntities(text: string) {
+  return text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (match, body: string) => {
+    if (body[0] === "#") {
+      const code = body[1] === "x" || body[1] === "X" ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+      return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    }
+    return ENTITIES[body.toLowerCase()] ?? match;
+  });
+}
+
 export class TaberuError extends Error {
   constructor(
     readonly status: number,
@@ -103,4 +144,33 @@ export async function getEpisodes(id: number): Promise<Episode[] | null> {
     }
     throw error;
   }
+}
+
+// List endpoints: any error is rethrown (and not cached); each home page
+// section catches its own so one failed call doesn't take the page down.
+
+export async function getTrending(): Promise<AnimeCard[]> {
+  "use cache";
+  cacheLife("hours");
+  return (await taberu<Paged<AnimeCard>>("/anime/trending")).results;
+}
+
+/** Episodes that have already aired, newest first. */
+export async function getRecent(): Promise<AiringEpisode[]> {
+  "use cache";
+  cacheLife("minutes");
+  return (await taberu<Paged<AiringEpisode>>("/anime/recent")).results;
+}
+
+/** Episodes airing in the next `days` days, soonest first. */
+export async function getSchedule(days: number): Promise<AiringEpisode[]> {
+  "use cache";
+  cacheLife("minutes");
+  return taberu<AiringEpisode[]>(`/anime/schedule?days=${days}`);
+}
+
+export async function getGenres(): Promise<string[]> {
+  "use cache";
+  cacheLife("days");
+  return taberu<string[]>("/anime/genres");
 }

@@ -2,17 +2,13 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Fragment, Suspense, type ReactNode } from "react";
-import { getAnime, getEpisodes, type AnimeInfo, type Episode } from "@/lib/taberu";
-import { LocalTime } from "./local-time";
+import { LocalTime } from "@/components/local-time";
+import { decodeEntities, displayTitle, getAnime, getEpisodes, type AnimeInfo, type Episode } from "@/lib/taberu";
 
 function parseId(raw: string): number | null {
   if (!/^[1-9]\d*$/.test(raw)) return null;
   const id = Number(raw);
   return Number.isSafeInteger(id) ? id : null;
-}
-
-function displayTitle(anime: AnimeInfo) {
-  return anime.title.english ?? anime.title.romaji ?? anime.title.native ?? `Anime ${anime.id}`;
 }
 
 export async function generateMetadata({
@@ -141,7 +137,7 @@ async function AnimeDetail({ params }: Pick<PageProps<"/anime/[id]">, "params">)
           {anime.nextEpisode && (
             <p className="mt-6 inline-block border-l-6 border-red pl-3 font-label text-[15px]/[1.3] font-semibold tracking-[0.06em] uppercase">
               EP {anime.nextEpisode.number} airs{" "}
-              <LocalTime iso={new Date(anime.nextEpisode.airingAt * 1000).toISOString()} withTime />
+              <LocalTime iso={new Date(anime.nextEpisode.airingAt * 1000).toISOString()} format="dateTime" />
             </p>
           )}
 
@@ -256,18 +252,6 @@ function EpisodeRow({ episode }: { episode: Episode }) {
 /* ---------- Synopsis: AniList HTML -> React nodes, no innerHTML ---------- */
 
 type SynopsisNode = string | { tag: "em" | "strong"; children: SynopsisNode[] };
-
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-
-function decodeEntities(text: string) {
-  return text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (match, body: string) => {
-    if (body[0] === "#") {
-      const code = body[1] === "x" || body[1] === "X" ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
-      return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : match;
-    }
-    return ENTITIES[body.toLowerCase()] ?? match;
-  });
-}
 
 function parseInline(html: string): SynopsisNode[] {
   const root: SynopsisNode[] = [];
