@@ -14,6 +14,7 @@ export async function proxy(request: NextRequest) {
 async function isUnknownAnime(id: string) {
   try {
     const res = await fetch(new URL(`/anime/${id}`, process.env.TABERU_URL), {
+      method: "HEAD",
       signal: AbortSignal.timeout(3000),
     });
     return res.status === 404;

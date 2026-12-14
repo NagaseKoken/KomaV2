@@ -1,9 +1,18 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { LocalTime } from "@/components/local-time";
-import { decodeEntities, displayTitle, getAnime, getEpisodes, type AnimeInfo, type Episode } from "@/lib/taberu";
+import {
+  decodeEntities,
+  displayTitle,
+  getAnime,
+  getEpisodes,
+  type AnimeInfo,
+  type Episode,
+  type Relation,
+} from "@/lib/taberu";
 
 function parseId(raw: string): number | null {
   if (!/^[1-9]\d*$/.test(raw)) return null;
@@ -141,6 +150,8 @@ async function AnimeDetail({ params }: Pick<PageProps<"/anime/[id]">, "params">)
             </p>
           )}
 
+          <Related anime={anime} />
+
           <section aria-labelledby="episodes-heading" className="mt-11">
             <div className="flex border-b-3 border-ink">
               <h2
@@ -190,6 +201,7 @@ function Facts({ anime }: { anime: AnimeInfo }) {
   if (when) facts.push(when);
   if (anime.episodes !== null) facts.push(`${anime.episodes} ${anime.episodes === 1 ? "episode" : "episodes"}`);
   if (anime.duration !== null) facts.push(`${anime.duration} min`);
+  if (anime.studios.length > 0) facts.push(anime.studios.length <= 2 ? anime.studios.join(", ") : anime.studios[0]);
   if (anime.status) facts.push(STATUSES[anime.status]);
   if (facts.length === 0) return null;
 
@@ -199,6 +211,77 @@ function Facts({ anime }: { anime: AnimeInfo }) {
         <li key={i}>{fact}</li>
       ))}
     </ul>
+  );
+}
+
+// Earlier entries in this list sort first; the rest keep Taberu's order.
+const RELATION_ORDER = ["PREQUEL", "SEQUEL", "PARENT", "SOURCE", "SIDE_STORY", "SPIN_OFF", "ALTERNATIVE"];
+const RELATION_FIRST = 4;
+
+/** "SIDE_STORY" -> "Side story", "TV_SHORT" -> "TV short". */
+function humanize(value: string) {
+  const text = value
+    .split("_")
+    .map((word) => (["TV", "OVA", "ONA"].includes(word) ? word : word.toLowerCase()))
+    .join(" ");
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+function Related({ anime }: { anime: AnimeInfo }) {
+  const rank = (relation: Relation) => Math.min(RELATION_ORDER.indexOf(relation.relation), RELATION_FIRST);
+  const relations = anime.relations
+    .filter((relation) => RELATION_ORDER.includes(relation.relation))
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, 8);
+  if (relations.length === 0) return null;
+
+  return (
+    <section aria-labelledby="related-heading" className="mt-11">
+      <div className="flex border-b-3 border-ink">
+        <h2
+          id="related-heading"
+          className="-mb-0.75 border-3 border-b-0 border-ink bg-panel px-4.5 py-3.5 font-body text-sm/none font-bold tracking-[0.08em] uppercase"
+        >
+          Related
+        </h2>
+      </div>
+      <ul className="mt-5 grid gap-3 lg:grid-cols-2">
+        {relations.map((relation) => (
+          <li key={`${relation.relation}-${relation.id}`}>
+            <RelatedCard relation={relation} format={anime.format} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function RelatedCard({ relation, format }: { relation: Relation; format: AnimeInfo["format"] }) {
+  const title = displayTitle(relation);
+  // Only name the format when it differs from this anime's: "Sequel", but "Source · Novel".
+  const kind = [humanize(relation.relation), relation.format && relation.format !== format && humanize(relation.format)]
+    .filter(Boolean)
+    .join(" · ");
+  const body = (
+    <>
+      <div className="relative aspect-3/4 overflow-hidden border-2 border-ink bg-sunk">
+        {relation.cover && <Image src={relation.cover} alt="" fill sizes="56px" className="object-cover" />}
+      </div>
+      <div className="min-w-0">
+        <span className="font-label text-[13px]/[1.2] font-semibold tracking-[0.12em] text-ink2 uppercase">{kind}</span>
+        <strong className="line-clamp-2 text-base/[1.25] font-bold group-hover:text-red">{title}</strong>
+      </div>
+    </>
+  );
+  const card = "grid h-full grid-cols-[56px_minmax(0,1fr)] items-center gap-3.5 border-3 border-ink bg-panel p-3";
+
+  // There is no manga page, so manga relations aren't links.
+  return relation.type === "ANIME" ? (
+    <Link href={`/anime/${relation.id}`} className={`group ${card}`}>
+      {body}
+    </Link>
+  ) : (
+    <div className={card}>{body}</div>
   );
 }
 

@@ -6,26 +6,32 @@ export interface Titles {
   native: string | null;
 }
 
-export interface AnimeInfo {
-  id: number;
-  title: Titles;
-  cover: string | null;
-  format: "TV" | "TV_SHORT" | "MOVIE" | "SPECIAL" | "OVA" | "ONA" | "MUSIC" | null;
-  status: "FINISHED" | "RELEASING" | "NOT_YET_RELEASED" | "CANCELLED" | "HIATUS" | null;
-  episodes: number | null;
-  year: number | null;
+export interface AnimeInfo extends AnimeCard {
   /** AniList HTML: may contain <br>, <i>, <b> and newlines. */
   description: string | null;
   banner: string | null;
-  genres: string[];
   season: "WINTER" | "SPRING" | "SUMMER" | "FALL" | null;
-  /** 0-100 */
-  score: number | null;
   /** Minutes per episode. */
   duration: number | null;
   synonyms: string[];
+  studios: string[];
+  /** Number of the latest aired episode. */
+  latestEpisode: number | null;
   /** airingAt is a unix timestamp in seconds. */
   nextEpisode: { number: number; airingAt: number } | null;
+  relations: Relation[];
+}
+
+export interface Relation {
+  /** e.g. SOURCE, PREQUEL, SEQUEL, SIDE_STORY, ALTERNATIVE, PARENT, SPIN_OFF. */
+  relation: string;
+  id: number;
+  type: "ANIME" | "MANGA";
+  /** AniList media format, e.g. TV, MOVIE, MANGA, NOVEL. */
+  format: string | null;
+  status: string | null;
+  title: Titles;
+  cover: string | null;
 }
 
 export interface Episode {
@@ -40,15 +46,18 @@ export interface Episode {
   aired: boolean;
 }
 
-/** The list shape Taberu returns for trending, recent and search results. */
+/** The list shape Taberu returns for trending, recent, search and schedule results. */
 export interface AnimeCard {
   id: number;
   title: Titles;
   cover: string | null;
-  format: AnimeInfo["format"];
-  status: AnimeInfo["status"];
+  format: "TV" | "TV_SHORT" | "MOVIE" | "SPECIAL" | "OVA" | "ONA" | "MUSIC" | null;
+  status: "FINISHED" | "RELEASING" | "NOT_YET_RELEASED" | "CANCELLED" | "HIATUS" | null;
   episodes: number | null;
   year: number | null;
+  genres: string[];
+  /** 0-100 */
+  score: number | null;
 }
 
 export interface Paged<T> {

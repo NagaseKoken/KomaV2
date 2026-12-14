@@ -83,10 +83,12 @@ async function Hero() {
   const anime = await getAnime(top.id).catch(() => null);
   const title = displayTitle(top);
   const scene = anime?.banner ?? top.cover;
-  const kicker = [formatName(top.format), [anime?.season, top.year].filter(Boolean).join(" ")]
+  const kicker = [formatName(top.format), [anime?.season, top.year].filter(Boolean).join(" "), anime?.studios[0]]
     .filter(Boolean)
     .join(" · ");
   const synopsis = anime?.description ? plainText(anime.description) : null;
+  const stamp =
+    top.status !== "RELEASING" ? null : anime?.latestEpisode ? `NEW EP ${anime.latestEpisode}` : "AIRING";
 
   return (
     <section aria-label="Featured">
@@ -115,9 +117,9 @@ async function Hero() {
         />
 
         <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
-          {top.status === "RELEASING" && (
+          {stamp && (
             <span className="inline-grid animate-thunk place-items-center bg-red px-2 pt-1.25 pb-1 font-display text-xs/none tracking-[0.04em] text-on-red">
-              AIRING
+              {stamp}
             </span>
           )}
           {kicker && <span className={`${label} text-[#d9d3c6]`}>{kicker}</span>}
@@ -247,10 +249,7 @@ async function Trending() {
 function TrendingCard({ anime, index }: { anime: AnimeCard; index: number }) {
   const title = displayTitle(anime);
   const format = formatName(anime.format);
-  const details = [
-    anime.year,
-    anime.episodes !== null && `${anime.episodes} ${anime.episodes === 1 ? "ep" : "eps"}`,
-  ]
+  const details = [anime.genres.slice(0, 2).join(" · "), anime.score !== null && `★ ${(anime.score / 10).toFixed(1)}`]
     .filter(Boolean)
     .join(" · ");
 
