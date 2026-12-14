@@ -9,16 +9,11 @@ import {
   displayTitle,
   getAnime,
   getEpisodes,
+  parseId,
   type AnimeInfo,
   type Episode,
   type Relation,
 } from "@/lib/taberu";
-
-function parseId(raw: string): number | null {
-  if (!/^[1-9]\d*$/.test(raw)) return null;
-  const id = Number(raw);
-  return Number.isSafeInteger(id) ? id : null;
-}
 
 export async function generateMetadata({
   params,
@@ -66,6 +61,7 @@ async function AnimeDetail({ params }: Pick<PageProps<"/anime/[id]">, "params">)
   if (!anime) notFound();
 
   const title = displayTitle(anime);
+  const firstAired = episodes?.find((episode) => episode.aired);
   const stamp =
     anime.status === "RELEASING" ? "AIRING" : anime.status === "NOT_YET_RELEASED" ? "UPCOMING" : null;
 
@@ -150,6 +146,18 @@ async function AnimeDetail({ params }: Pick<PageProps<"/anime/[id]">, "params">)
             </p>
           )}
 
+          {firstAired && (
+            <div className="mt-6">
+              <Link
+                href={`/anime/${id}/watch/${firstAired.number}`}
+                className="inline-flex h-12 items-center gap-2.5 border-3 border-ink bg-red px-4 text-[15px]/none font-bold tracking-[0.06em] text-on-red uppercase shadow-[4px_4px_0_var(--ink)] transition-[translate,scale,box-shadow] duration-140 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-0.5 hover:shadow-[6px_6px_0_var(--ink)] active:translate-0.5 active:scale-98 active:shadow-[1px_1px_0_var(--ink)] active:duration-80 sm:h-13 sm:px-5.5"
+              >
+                <PlayIcon className="size-5" />
+                Start EP {firstAired.number}
+              </Link>
+            </div>
+          )}
+
           <Related anime={anime} />
 
           <section aria-labelledby="episodes-heading" className="mt-11">
@@ -164,7 +172,7 @@ async function AnimeDetail({ params }: Pick<PageProps<"/anime/[id]">, "params">)
             {episodes && episodes.length > 0 ? (
               <ol>
                 {episodes.map((episode) => (
-                  <EpisodeRow key={episode.number} episode={episode} />
+                  <EpisodeRow key={episode.number} episode={episode} href={`/anime/${id}/watch/${episode.number}`} />
                 ))}
               </ol>
             ) : (
@@ -285,12 +293,22 @@ function RelatedCard({ relation, format }: { relation: Relation; format: AnimeIn
   );
 }
 
-function EpisodeRow({ episode }: { episode: Episode }) {
+function PlayIcon({ className }: { className: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={`shrink-0 fill-current ${className}`}>
+      <path d="M7 4.5v15l12-7.5z" />
+    </svg>
+  );
+}
+
+function EpisodeRow({ episode, href }: { episode: Episode; href: string }) {
   const name = episode.title ?? episode.titleRomaji ?? `Episode ${episode.number}`;
   const locked = !episode.aired;
+  const row =
+    "grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-4.5 gap-y-1 border-b-[1.5px] border-sunk py-3.5 sm:grid-cols-[148px_minmax(0,1fr)_auto]";
 
-  return (
-    <li className="grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-4.5 gap-y-1 border-b-[1.5px] border-sunk py-3.5 sm:grid-cols-[148px_minmax(0,1fr)_auto]">
+  const body = (
+    <>
       <div
         className={`relative row-span-2 aspect-video overflow-hidden border-2 border-ink bg-sunk sm:row-span-1 ${locked ? "opacity-50" : ""}`}
       >
@@ -301,13 +319,20 @@ function EpisodeRow({ episode }: { episode: Episode }) {
             {episode.number}
           </span>
         )}
+        {!locked && (
+          <span className="absolute inset-0 grid place-items-center bg-[rgb(20_18_16/0.45)] text-[#f3eee3] opacity-0 transition-opacity duration-160 group-hover:opacity-100 group-focus-visible:opacity-100">
+            <PlayIcon className="size-7" />
+          </span>
+        )}
       </div>
 
       <div className="min-w-0">
         <span className="font-label text-[13px]/[1.2] font-semibold tracking-[0.12em] text-ink2 uppercase">
           EP {episode.number}
         </span>
-        <strong className={`block text-[17px]/[1.25] font-semibold ${locked ? "text-ink2" : ""}`}>{name}</strong>
+        <strong className={`block text-[17px]/[1.25] font-semibold ${locked ? "text-ink2" : "group-hover:text-red"}`}>
+          {name}
+        </strong>
         {episode.summary && <p className="mt-1 line-clamp-2 text-sm text-ink2">{episode.summary}</p>}
       </div>
 
@@ -328,6 +353,18 @@ function EpisodeRow({ episode }: { episode: Episode }) {
         {episode.airDate && <LocalTime iso={episode.airDate} />}
         {episode.runtime !== null && <span>{episode.runtime}m</span>}
       </div>
+    </>
+  );
+
+  return (
+    <li>
+      {locked ? (
+        <div className={row}>{body}</div>
+      ) : (
+        <Link href={href} className={`group ${row}`}>
+          {body}
+        </Link>
+      )}
     </li>
   );
 }

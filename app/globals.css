@@ -11,6 +11,14 @@
   --tone: #b9b2a3;
   --red: #c0301f;
   --on-red: #fffcf5;
+
+  /* Theater (watch page): always dark, the same in both color schemes. */
+  --t-bg: #0f0e0d;
+  --t-panel: #1c1a17;
+  --t-ink: #f3eee3;
+  --t-ink2: #aba59a;
+  --t-line: #3a3631;
+  --t-red: #ff5a47;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -36,6 +44,12 @@
   --color-tone: var(--tone);
   --color-red: var(--red);
   --color-on-red: var(--on-red);
+  --color-t-bg: var(--t-bg);
+  --color-t-panel: var(--t-panel);
+  --color-t-ink: var(--t-ink);
+  --color-t-ink2: var(--t-ink2);
+  --color-t-line: var(--t-line);
+  --color-t-red: var(--t-red);
 
   --font-display: var(--font-dela), "Arial Black", Impact, sans-serif;
   --font-body: var(--font-archivo), system-ui, sans-serif;
@@ -86,6 +100,24 @@
     outline: 3px solid var(--red);
     outline-offset: 2px;
   }
+}
+
+/* Theater: a page that renders .theater turns the whole page dark, header
+   included. Unlayered, so it wins over the header's bg-paper/border-ink. */
+:root:has(.theater),
+body:has(.theater) {
+  color-scheme: dark;
+  background-color: var(--t-bg);
+  color: var(--t-ink);
+}
+
+body:has(.theater) > header {
+  background-color: var(--t-bg);
+  border-color: var(--t-line);
+}
+
+body:has(.theater) :focus-visible {
+  outline-color: var(--t-red);
 }
 
 @media (prefers-reduced-motion: reduce) {

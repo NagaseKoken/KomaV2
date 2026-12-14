@@ -6,6 +6,7 @@ import {
   decodeEntities,
   displayTitle,
   getAnime,
+  getEmbed,
   getGenres,
   getRecent,
   getSchedule,
@@ -66,6 +67,9 @@ function formatName(format: AnimeCard["format"]) {
 const NIGHT = "#141210";
 const NIGHT_TEXT = "#f3eee3";
 
+const heroButton =
+  "inline-flex h-12 items-center gap-2.5 border-3 border-[#f3eee3] px-4 text-[15px]/none font-bold tracking-[0.06em] uppercase shadow-[4px_4px_0_#f3eee3] transition-[translate,scale,box-shadow] duration-140 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-0.5 hover:shadow-[6px_6px_0_#f3eee3] active:translate-0.5 active:scale-98 active:shadow-[1px_1px_0_#f3eee3] active:duration-80 sm:h-13 sm:px-5.5";
+
 function plainText(html: string) {
   return decodeEntities(html.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, ""))
     .replace(/\s+/g, " ")
@@ -81,6 +85,11 @@ async function Hero() {
 
   // Without the full record the hero still works, just without banner or synopsis.
   const anime = await getAnime(top.id).catch(() => null);
+  // latestEpisode can run ahead of the episode list, so only link to an episode that can be watched.
+  const watchable =
+    anime?.latestEpisode && (await getEmbed(top.id, anime.latestEpisode).catch(() => null))
+      ? anime.latestEpisode
+      : null;
   const title = displayTitle(top);
   const scene = anime?.banner ?? top.cover;
   const kicker = [formatName(top.format), [anime?.season, top.year].filter(Boolean).join(" "), anime?.studios[0]]
@@ -136,10 +145,19 @@ async function Hero() {
         </h1>
         {synopsis && <p className="mt-4.5 line-clamp-3 max-w-[46ch] text-[17px] text-[#d9d3c6]">{synopsis}</p>}
 
-        <div className="mt-6.5">
+        <div className="mt-6.5 flex flex-wrap gap-3.5">
+          {watchable && (
+            <Link href={`/anime/${top.id}/watch/${watchable}`} className={`${heroButton} bg-red text-on-red`}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 fill-current">
+                <path d="M7 4.5v15l12-7.5z" />
+              </svg>
+              Watch EP {watchable}
+              <span className="sr-only">: {title}</span>
+            </Link>
+          )}
           <Link
             href={`/anime/${top.id}`}
-            className="inline-flex h-12 items-center border-3 border-[#f3eee3] bg-red px-4 text-[15px]/none font-bold tracking-[0.06em] text-on-red uppercase shadow-[4px_4px_0_#f3eee3] transition-[translate,scale,box-shadow] duration-140 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-0.5 hover:shadow-[6px_6px_0_#f3eee3] active:translate-0.5 active:scale-98 active:shadow-[1px_1px_0_#f3eee3] active:duration-80 sm:h-13 sm:px-5.5"
+            className={`${heroButton} ${watchable ? "bg-[#141210] text-[#f3eee3]" : "bg-red text-on-red"}`}
           >
             View anime<span className="sr-only">: {title}</span>
           </Link>

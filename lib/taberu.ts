@@ -46,6 +46,20 @@ export interface Episode {
   aired: boolean;
 }
 
+/** Where to watch an episode: an embeddable player URL plus its neighbours. */
+export interface EpisodeEmbed {
+  provider: string;
+  anilistId: number;
+  episode: number;
+  /** Player iframe URL. */
+  url: string;
+  /** The player's origin; postMessage events from any other origin are ignored. */
+  origin: string;
+  /** Neighbouring episode numbers, null at either end. */
+  prev: number | null;
+  next: number | null;
+}
+
 /** The list shape Taberu returns for trending, recent, search and schedule results. */
 export interface AnimeCard {
   id: number;
@@ -71,6 +85,13 @@ export interface AiringEpisode {
   /** Unix timestamp in seconds. */
   airingAt: number;
   anime: AnimeCard;
+}
+
+/** Parses a route segment as a positive integer id; null if it isn't one. */
+export function parseId(raw: string): number | null {
+  if (!/^[1-9]\d*$/.test(raw)) return null;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) ? id : null;
 }
 
 export function displayTitle(anime: { id: number; title: Titles }) {
@@ -146,6 +167,22 @@ export async function getEpisodes(id: number): Promise<Episode[] | null> {
     const episodes = await taberu<Episode[]>(`/anime/${id}/episodes`);
     cacheLife("hours");
     return episodes;
+  } catch (error) {
+    if (error instanceof TaberuError && error.status === 404) {
+      cacheLife("minutes");
+      return null;
+    }
+    throw error;
+  }
+}
+
+/** Returns null when the episode doesn't exist or hasn't aired yet. */
+export async function getEmbed(id: number, episode: number): Promise<EpisodeEmbed | null> {
+  "use cache";
+  try {
+    const embed = await taberu<EpisodeEmbed>(`/anime/${id}/episodes/${episode}/embed`);
+    cacheLife("hours");
+    return embed;
   } catch (error) {
     if (error instanceof TaberuError && error.status === 404) {
       cacheLife("minutes");
